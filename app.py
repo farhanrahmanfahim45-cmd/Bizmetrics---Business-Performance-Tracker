@@ -1,7 +1,7 @@
-
+import os
 import sqlite3
-from datetime import date, timedelta
-from flask import Flask, render_template, request, redirect
+...
+DB = "/tmp/bizmetrics.db" if os.environ.get("VERCEL") else "bizmetrics.db"
 
 app = Flask(__name__)
 business = "UrbanThread BD"
