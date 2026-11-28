@@ -1,10 +1,11 @@
 import os
 import sqlite3
-...
-DB = "/tmp/bizmetrics.db" if os.environ.get("VERCEL") else "bizmetrics.db"
+from datetime import date, timedelta
+from flask import Flask, render_template, request, redirect
 
 app = Flask(__name__)
 business = "UrbanThread BD"
+DB = "/tmp/bizmetrics.db" if os.environ.get("VERCEL") else "bizmetrics.db"
 CATEGORIES = {"Sale": ["Clothing", "Footwear", "Accessories", "Other"],
               "Expense": ["Rent", "Marketing", "Utilities", "Supplies", "Salaries", "Other"]}
 SAMPLES = [("Sale", "Winter collection", "Clothing", 185000, 100), ("Expense", "Shop rent", "Rent", 45000, 95),
@@ -14,7 +15,7 @@ SAMPLES = [("Sale", "Winter collection", "Clothing", 185000, 100), ("Expense", "
            ("Sale", "Sneakers and sandals", "Footwear", 54000, 5), ("Expense", "Electricity bill", "Utilities", 9500, 3)]
 
 def db(sql, args=()):
-    with sqlite3.connect("bizmetrics.db") as con:
+    with sqlite3.connect(DB) as con:
         con.row_factory = sqlite3.Row
         return con.execute(sql, args).fetchall()
 
