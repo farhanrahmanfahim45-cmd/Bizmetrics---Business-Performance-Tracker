@@ -4,7 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BizMetrics One</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
 :root{--navy:#111827;--blue:#2563EB;--bg:#F8FAFC;--green:#16A34A;--red:#DC2626;--muted:#6B7280;--line:#E5E7EB}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -111,80 +113,84 @@ a:focus-visible,button:focus-visible,summary:focus-visible,.codewrap:focus-visib
 .show:hover{text-decoration:underline}
 @media(max-width:1000px){.concepts{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:640px){.concepts{grid-template-columns:1fr}.learn{padding:36px 16px 44px}.viewer summary{padding:14px 16px}.v-toggle .lbl{display:none}.codewrap{font-size:12px}}
+
+[hidden]{display:none!important}
+.status{color:var(--muted);font-size:13px;margin-bottom:14px}
+.hdr-right label{display:block;font-size:12px;color:#94a3b8;margin-bottom:3px}
+header input.name-in{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:8px;padding:6px 10px;font:inherit;font-weight:600;font-size:14px;width:210px;text-align:right}
+header input.name-in:focus{border-color:#93C5FD;box-shadow:0 0 0 3px rgba(147,197,253,.25)}
+.hdr-right #today{display:block;margin-top:4px}
+.btn:disabled{opacity:.55;cursor:default}
+.tools{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.tools h2{margin-bottom:0}
+.linkbtn{font:inherit;font-size:13px;font-weight:600;color:var(--muted);background:none;border:0;cursor:pointer;padding:4px 8px;border-radius:6px}
+.linkbtn:hover{color:var(--red);background:#FEE2E2}
+@media(max-width:560px){header input.name-in{text-align:left;width:100%}}
 </style>
 </head>
-<body>
+<body onload="brython()">
 <header>
   <div class="brand"><div class="mark">B</div><div><h1>BizMetrics One</h1><small>Business Performance Overview</small></div></div>
-  {% if source %}<a class="hdr-link" href="#backend">Explore the Python backend</a>{% endif %}
-  <div class="hdr-right"><strong>{{ name }}</strong>{{ today.strftime("%A, %d %B %Y") }}</div>
+  <a class="hdr-link" href="#backend">Explore the Python backend</a>
+  <div class="hdr-right"><label for="bizName">Business name</label><input class="name-in" id="bizName" type="text" maxlength="40" placeholder="UrbanThread BD" autocomplete="off" disabled><span id="today"></span></div>
 </header>
 <main>
-  {% if request.args.get('error') %}<div class="alert error">Invalid input. Please fill every field with a valid amount above zero and a valid date.</div>{% endif %}
+  <p class="status" id="status" role="status">Loading Python…</p>
+  <div class="alert error" id="alert" role="alert" hidden></div>
 
   <section class="kpis">
     <div class="card kpi"><div class="icon blue"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></div>
-      <span class="label">Total Revenue</span><span class="value">{{ revenue|taka }}</span><span class="sub">All recorded sales</span></div>
+      <span class="label">Total Revenue</span><span class="value" id="kRevenue">–</span><span class="sub">All recorded sales</span></div>
     <div class="card kpi"><div class="icon red"><svg viewBox="0 0 24 24"><path d="M3 7h18v12H3zM3 11h18"/></svg></div>
-      <span class="label">Total Expenses</span><span class="value">{{ expenses|taka }}</span><span class="sub">All recorded expenses</span></div>
-    <div class="card kpi"><div class="icon {{ 'green' if profit > 0 else ('red' if profit < 0 else 'grey') }}"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 8H9.5a3 3 0 000 6h5a3 3 0 010 6H6"/></svg></div>
-      <span class="label">Net Profit</span>
-      <span class="value {{ 'pos' if profit > 0 else ('neg' if profit < 0 else '') }}">{{ profit|taka }}</span>
-      <span class="sub">{{ status }}</span></div>
+      <span class="label">Total Expenses</span><span class="value" id="kExpenses">–</span><span class="sub">All recorded expenses</span></div>
+    <div class="card kpi"><div class="icon grey" id="profitIcon"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 8H9.5a3 3 0 000 6h5a3 3 0 010 6H6"/></svg></div>
+      <span class="label">Net Profit</span><span class="value" id="kProfit">–</span><span class="sub" id="kStatus">&nbsp;</span></div>
     <div class="card kpi"><div class="icon blue"><svg viewBox="0 0 24 24"><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/><path d="M19 5L5 19"/></svg></div>
-      <span class="label">Profit Margin</span>
-      <span class="value {{ 'pos' if margin > 0 else ('neg' if margin < 0 else '') }}">{{ '%.1f'|format(margin) }}%</span>
-      <span class="sub">Net profit / revenue</span></div>
+      <span class="label">Profit Margin</span><span class="value" id="kMargin">–</span><span class="sub">Net profit / revenue</span></div>
   </section>
 
   <section class="grid">
     <div class="card"><h2>Monthly Revenue vs Expenses</h2>
-      {% if total == 0 %}<div class="empty">No data to chart yet. Add your first transaction.</div>
-      {% else %}<div class="chart-box"><canvas id="chart"></canvas></div>{% endif %}
+      <div class="empty" id="chartEmpty" hidden>No data to chart yet. Add your first transaction.</div>
+      <div class="chart-box" id="chartBox"><canvas id="chart"></canvas></div>
     </div>
     <div class="card"><h2>Quick Transaction</h2>
-      <form class="tx" method="post" action="{{ url_for('add') }}">
+      <form class="tx" id="txForm" autocomplete="off">
         <div class="seg">
           <input type="radio" name="type" id="tSale" value="Sale" checked><label for="tSale">Sale</label>
           <input type="radio" name="type" id="tExp" value="Expense"><label for="tExp">Expense</label>
         </div>
-        <div class="f"><label for="description">Description</label><input type="text" id="description" name="description" maxlength="100" placeholder="e.g. Weekend store sales" required></div>
+        <div class="f"><label for="description">Description</label><input type="text" id="description" maxlength="100" placeholder="e.g. Weekend store sales" required></div>
         <div class="row">
-          <div class="f"><label for="category">Category</label><select id="category" name="category" required></select></div>
-          <div class="f"><label for="amount">Amount (৳)</label><input type="number" id="amount" name="amount" min="0.01" step="0.01" placeholder="0.00" required></div>
+          <div class="f"><label for="category">Category</label><select id="category" required></select></div>
+          <div class="f"><label for="amount">Amount (৳)</label><input type="number" id="amount" min="0.01" step="0.01" placeholder="0.00" required></div>
         </div>
-        <div class="f"><label for="date">Date</label><input type="date" id="date" name="date" value="{{ today }}" required></div>
-        <button class="btn" type="submit" id="submitBtn">Add Sale</button>
+        <div class="f"><label for="date">Date</label><input type="date" id="date" required></div>
+        <button class="btn" type="submit" id="submitBtn" disabled>Add Sale</button>
       </form>
     </div>
   </section>
 
-  <section class="card"><h2>Recent Transactions <span class="sub">(latest {{ rows|length }} of {{ total }})</span></h2>
-    {% if rows %}
-    <div class="wrap"><table>
+  <section class="card">
+    <div class="tools"><h2>Recent Transactions <span class="sub" id="countNote"></span></h2>
+      <button class="linkbtn" type="button" id="resetBtn" disabled>Reset to sample data</button></div>
+    <div class="empty" id="rowsEmpty" hidden>No transactions yet. Use the form above to record your first sale or expense.</div>
+    <div class="wrap" id="rowsWrap"><table>
       <thead><tr><th>Description</th><th>Category</th><th>Type</th><th>Date</th><th class="r">Amount</th><th></th></tr></thead>
-      <tbody>
-      {% for t in rows %}
-        <tr><td>{{ t.description }}</td><td>{{ t.category }}</td><td><span class="pill {{ t.type }}">{{ t.type }}</span></td><td>{{ t.date }}</td>
-          <td class="r {{ 'pos' if t.type == 'Sale' else 'neg' }}">{{ '+' if t.type == 'Sale' else '-' }}{{ t.amount|taka }}</td>
-          <td><form method="post" action="{{ url_for('delete', id=t.id) }}" onsubmit="return confirm('Delete this transaction?');"><button class="btn del" type="submit">Delete</button></form></td></tr>
-      {% endfor %}
-      </tbody></table></div>
-    {% else %}<div class="empty">No transactions yet. Use the form above to record your first sale or expense.</div>{% endif %}
+      <tbody id="rows"></tbody></table></div>
   </section>
-  <p class="note">First-launch records are sample demonstration data for UrbanThread BD. Figures are simplified management reports, not audited accounting.</p>
+  <p class="note">Sample demonstration data is loaded the first time. Figures are simplified management reports, not audited accounting.</p>
 </main>
 
-{% if source %}
-<section class="learn" id="backend">
+<section class="learn" id="backend-section">
   <div class="learn-in">
-    <h2>How this dashboard works</h2>
-    <p class="lead">Every figure above is calculated by Python, using Flask and SQLite, in a single file called <code>app.py</code>. Open the viewer to read that file, then check where each MIS306 requirement appears.</p>
+    <h2 id="backend-heading">How this dashboard works</h2>
+    <p class="lead">Every figure above is produced by one plain Python program, <code>app.py</code>, running inside your browser. The page only passes your form values to the program's <code>input()</code> calls and displays what the program prints. Open the viewer to read the program, then check where each MIS306 requirement appears.</p>
 
     <details class="viewer" id="viewer">
       <summary>
         <div class="icon blue"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg></div>
-        <div class="v-title"><strong>Explore the Python Backend</strong><span>Read the real <code>app.py</code> behind this dashboard ({{ source.splitlines()|length }} lines)</span></div>
+        <div class="v-title"><strong>Explore the Python Backend</strong><span>Read the real <code>app.py</code> behind this dashboard (<span id="lineCount">…</span> lines)</span></div>
         <span class="v-toggle"><span class="lbl"><span class="when-closed">Show code</span><span class="when-open">Hide code</span></span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>
       </summary>
       <div class="editor">
@@ -192,125 +198,715 @@ a:focus-visible,button:focus-visible,summary:focus-visible,.codewrap:focus-visib
           <span class="tab">app.py</span><span class="lang">Python</span>
           <button class="copy" id="copyBtn" type="button"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg><span id="copyLbl">Copy code</span></button>
         </div>
-        {# Escaped on the server with |e, so any < > & in the code is shown as text and never run as HTML. The script below only reads this text and re-builds it with colours. #}
-        <div class="codewrap" id="codewrap" tabindex="0" role="region" aria-label="Source code of app.py"><pre><code id="src">{{ source|e }}</code></pre></div>
+        <div class="codewrap" id="codewrap" tabindex="0" role="region" aria-label="Source code of app.py"></div>
       </div>
     </details>
-    <p class="src-note"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span>This page displays its own source file as an educational feature of a local project. Publishing source code is a deployment decision: set <code>SHOW_SOURCE = False</code> in <code>app.py</code> to hide this section.</span></p>
+    <p class="src-note"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span>The code shown here is the exact text the page runs, so the two can never differ. If you publish this page, your source code becomes public, so do that deliberately. A browser cannot write files, so the program's <code>transactions.json</code> is kept in memory here and your entries are saved in this browser instead.</span></p>
 
     <h3>Python Concepts Used</h3>
     <p class="sub2">The nine MIS306 requirements, and where each one appears in <code>app.py</code>. Select “Show in code” to jump to the matching lines.</p>
     <div class="concepts">
       <article class="concept"><div class="chead"><span class="n">1</span><h4>User input</h4></div>
         <div class="where"><code>input()</code></div>
-        <p>When you start the app with <code>python app.py</code>, the <code>__main__</code> block calls <code>input()</code> to ask for the business name in the terminal. <code>.strip()</code> removes extra spaces and <code>or business</code> keeps the default name if you just press Enter.</p>
-        <button class="show" type="button" data-find="business = input(" data-lines="3">Show in code</button></article>
+        <p>The program asks for the business name with <code>input()</code>, and again for every menu choice and every question about a new transaction. <code>.strip()</code> removes extra spaces and <code>or business</code> keeps the default name when the answer is empty. On this page the form fields supply those answers.</p>
+        <button class="show" type="button" data-find="business = input(" data-lines="1">Show in code</button></article>
 
       <article class="concept"><div class="chead"><span class="n">2</span><h4>Variables and data types</h4></div>
-        <div class="where"><code>business</code><code>revenue</code><code>profit</code><code>margin</code></div>
-        <p><code>business</code> is a string, <code>total</code> is an integer from <code>len()</code>, <code>revenue</code>, <code>profit</code> and <code>margin</code> are numbers, and <code>today</code> is a date. <code>float()</code> converts the form text to a number in <code>add()</code>.</p>
-        <button class="show" type="button" data-find="revenue, expenses = totals" data-lines="3">Show in code</button></article>
+        <div class="where"><code>business</code><code>amount</code><code>margin</code><code>new_id</code></div>
+        <p><code>business</code> and <code>FILE</code> are strings. <code>amount</code> and <code>margin</code> are floats, and <code>new_id</code> is an integer that counts up from 1. <code>to_number()</code> turns typed text into a float.</p>
+        <button class="show" type="button" data-find="FILE = " data-back="1" data-lines="5">Show in code</button></article>
 
       <article class="concept"><div class="chead"><span class="n">3</span><h4>Conditional statements</h4></div>
         <div class="where"><code>if</code><code>elif</code><code>else</code></div>
-        <p><code>index()</code> uses <code>if / elif / else</code> to set the status to Profitable, Break-even or Loss. A one-line <code>x if condition else y</code> stops the margin from dividing by zero, and <code>add()</code> saves a record only when its <code>if</code> check passes.</p>
-        <button class="show" type="button" data-find="if profit > 0:" data-lines="6">Show in code</button></article>
+        <p><code>show_summary()</code> uses <code>if / elif / else</code> to set the status to Profitable, Break-even or Loss, and an <code>if</code> stops the margin from dividing by zero. The main menu is an <code>if / elif</code> chain that picks the function for each choice.</p>
+        <button class="show" type="button" data-find="if profit > 0:" data-lines="8">Show in code</button></article>
 
       <article class="concept"><div class="chead"><span class="n">4</span><h4>Loops</h4></div>
-        <div class="where"><code>for r in rows</code><code>for ... in SAMPLES</code></div>
-        <p>A <code>for</code> loop in <code>index()</code> adds every transaction to the revenue and expense totals and to the monthly totals used by the chart. <code>init_db()</code> loops over <code>SAMPLES</code> to insert the sample records.</p>
-        <button class="show" type="button" data-find="for r in rows:" data-lines="3">Show in code</button></article>
+        <div class="where"><code>while</code><code>for</code></div>
+        <p>A <code>while</code> loop keeps the menu running until you choose 7. <code>for</code> loops add up the totals, build the sample data, print the menu and list the transactions.</p>
+        <button class="show" type="button" data-find="while choice != &quot;7&quot;:" data-lines="1">Show in code</button></article>
 
       <article class="concept"><div class="chead"><span class="n">5</span><h4>Data structures</h4></div>
-        <div class="where"><code>CATEGORIES</code><code>SAMPLES</code><code>totals</code><code>months</code></div>
-        <p><code>CATEGORIES</code> is a dictionary of lists, <code>SAMPLES</code> is a list of tuples, and <code>totals</code> and <code>months</code> are dictionaries. <code>months</code> holds one small dictionary per month and feeds the chart.</p>
-        <button class="show" type="button" data-find="CATEGORIES = {" data-lines="2">Show in code</button></article>
+        <div class="where"><code>categories</code><code>samples</code><code>transactions</code><code>menu</code></div>
+        <p><code>categories</code> is a dictionary of lists. <code>samples</code> is a list of tuples. <code>transactions</code> is a list of dictionaries, one per sale or expense, and <code>menu</code> is a dictionary. <code>months</code> is a dictionary of dictionaries that feeds the monthly chart.</p>
+        <button class="show" type="button" data-find="categories = {" data-lines="4">Show in code</button></article>
 
       <article class="concept"><div class="chead"><span class="n">6</span><h4>Functions</h4></div>
-        <div class="where"><code>db()</code><code>init_db()</code><code>taka()</code><code>read_source()</code></div>
-        <p><code>db()</code> runs every SQL command, <code>init_db()</code> creates and fills the table, <code>taka()</code> formats money and <code>read_source()</code> loads this file. <code>index()</code>, <code>add()</code> and <code>delete()</code> are the three page routes.</p>
-        <button class="show" type="button" data-find="def db(" data-lines="5">Show in code</button></article>
+        <div class="where"><code>taka()</code><code>show_summary()</code><code>add_transaction()</code></div>
+        <p>Each job has its own function: <code>taka()</code> formats money, <code>calculate_totals()</code> adds up revenue and expenses, <code>add_transaction()</code> and <code>delete_transaction()</code> change the list, and the <code>show_...()</code> functions print the reports. <code>load_data()</code> and <code>save_data()</code> handle the file.</p>
+        <button class="show" type="button" data-find="def taka(" data-lines="7">Show in code</button></article>
 
       <article class="concept"><div class="chead"><span class="n">7</span><h4>F-strings</h4></div>
-        <div class="where"><code>taka()</code><code>print()</code></div>
-        <p><code>taka()</code> builds the money text with <code>f"৳{value:,.2f}"</code>, which adds thousand separators and two decimals. The welcome message at the bottom also uses an f-string.</p>
-        <button class="show" type="button" data-find="return f&quot;-৳" data-lines="1">Show in code</button></article>
+        <div class="where"><code>taka()</code><code>show_summary()</code></div>
+        <p><code>taka()</code> builds the money text with <code>f"৳{value:,.2f}"</code>, which adds thousand separators and two decimals. The summary lines and the welcome message use f-strings too.</p>
+        <button class="show" type="button" data-find="return f&quot;-৳" data-lines="4">Show in code</button></article>
 
       <article class="concept"><div class="chead"><span class="n">8</span><h4>Exception handling</h4></div>
         <div class="where"><code>try</code><code>except</code></div>
-        <p>In <code>add()</code>, <code>try / except</code> catches <code>ValueError</code> (a bad number or date) and <code>KeyError</code> (a missing form field), then redirects with an error message instead of crashing. <code>read_source()</code> catches <code>OSError</code>.</p>
-        <button class="show" type="button" data-find="amount = float(f[" data-back="1" data-lines="9">Show in code</button></article>
+        <p><code>to_number()</code> catches <code>ValueError</code> when the amount is not a number. <code>add_transaction()</code> does the same for an invalid date, and <code>load_data()</code> catches a damaged file, so the program never crashes on bad input.</p>
+        <button class="show" type="button" data-find="def to_number(" data-lines="7">Show in code</button></article>
 
       <article class="concept"><div class="chead"><span class="n">9</span><h4>Python modules</h4></div>
-        <div class="where"><code>os</code><code>sqlite3</code><code>datetime</code><code>flask</code></div>
-        <p><code>os</code> reads an environment variable, <code>sqlite3</code> talks to the database and <code>datetime</code> handles dates. These three come with Python. <code>flask</code> is a third-party module installed with pip from <code>requirements.txt</code>.</p>
-        <button class="show" type="button" data-find="import os" data-lines="4">Show in code</button></article>
+        <div class="where"><code>json</code><code>os</code><code>datetime</code></div>
+        <p><code>json</code> saves and loads the transactions, <code>os</code> checks whether the file exists, and <code>datetime</code> provides today's date and date arithmetic. All three come with Python, so nothing needs to be installed.</p>
+        <button class="show" type="button" data-find="import json" data-lines="3">Show in code</button></article>
     </div>
   </div>
 </section>
-{% endif %}
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script>
-  const categories = {{ categories|tojson }};
-  const months = {{ months|tojson }};
-  const keys = Object.keys(months).sort().slice(-6);
-  const select = document.getElementById('category');
-  const button = document.getElementById('submitBtn');
+<!-- BACKEND: app.py, inserted unchanged. This one copy is both shown in the viewer and executed. -->
+<script type="text/plain" id="backend"># BizMetrics One - Business Performance Analyzer (simple console version)
+# MIS306 project: tracks sales and expenses and shows profit and margin
 
-  function updateCategories() {
-    const type = document.querySelector('input[name=type]:checked').value;
-    select.innerHTML = categories[type].map(c => `<option value="${c}">${c}</option>`).join('');
-    button.textContent = 'Add ' + type;
-  }
-  document.querySelectorAll('input[name=type]').forEach(r => r.addEventListener('change', updateCategories));
-  updateCategories();
+# Requirements:
+# 1. User input
+# 2. Variables and data types
+# 3. Conditional statements
+# 4. Loops
+# 5. Data structures
+# 6. Functions
+# 7. F-strings
+# 8. Exception handling
+# 9. Python modules
 
-  const canvas = document.getElementById('chart');
-  if (canvas && window.Chart) {
-    const taka = v => '৳' + Number(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-    Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
-    new Chart(canvas, {
-      type: 'bar',
-      data: { labels: keys.map(k => new Date(k + '-01').toLocaleString('en', {month: 'short', year: 'numeric', timeZone: 'UTC'})), datasets: [
-        {label: 'Revenue', data: keys.map(k => months[k].Sale), backgroundColor: '#2563EB', borderRadius: 6},
-        {label: 'Expenses', data: keys.map(k => months[k].Expense), backgroundColor: '#DC2626', borderRadius: 6}]},
-      options: { responsive: true, maintainAspectRatio: false,
-        plugins: { legend: {position: 'top', align: 'end', labels: {usePointStyle: true, boxWidth: 8}},
-                   tooltip: {callbacks: {label: c => ` ${c.dataset.label}: ${taka(c.parsed.y)}`}}},
-        scales: { y: {beginAtZero: true, grid: {color: '#F1F5F9'}, ticks: {callback: v => '৳' + Number(v).toLocaleString('en-US')}},
-                  x: {grid: {display: false}}}}
-    });
-  }
+# Import Python modules
+import json
+import os
+from datetime import date, timedelta
+
+# File where all transactions are saved
+FILE = "transactions.json"
+
+# Variable with a default business name
+business = "UrbanThread BD"
+
+
+# Step 1: Store categories in a dictionary (each value is a list)
+
+categories = {
+    "Sale": ["Clothing", "Footwear", "Accessories", "Other"],
+    "Expense": ["Rent", "Marketing", "Utilities", "Supplies", "Salaries", "Other"]
+}
+
+# Sample data: (type, description, category, amount, days ago)
+samples = [
+    ("Sale", "Winter collection", "Clothing", 185000, 100),
+    ("Expense", "Shop rent", "Rent", 45000, 95),
+    ("Sale", "Panjabi bulk order", "Clothing", 142000, 65),
+    ("Sale", "Belts and wallets", "Accessories", 38500, 62),
+    ("Expense", "Facebook ads", "Marketing", 18000, 60),
+    ("Expense", "Staff salaries", "Salaries", 60000, 35),
+    ("Sale", "Eid collection", "Clothing", 168000, 33),
+    ("Expense", "Fabric and stock", "Supplies", 90000, 30),
+    ("Sale", "Sneakers and sandals", "Footwear", 54000, 5),
+    ("Expense", "Electricity bill", "Utilities", 9500, 3)
+]
+
+
+# Step 2: Create functions
+
+# Function to format a number as money
+def taka(value):
+
+    if value < 0:
+        return f"-৳{-value:,.2f}"
+
+    return f"৳{value:,.2f}"
+
+
+# Function to convert text to a number (returns None if it is not a number)
+def to_number(text):
+
+    try:
+        return float(text)
+
+    except ValueError:
+        return None
+
+
+# Function to create the sample transactions
+def make_samples():
+
+    data = []
+    number = 1
+
+    for kind, text, category, amount, days_ago in samples:
+        day = date.today() - timedelta(days=days_ago)
+
+        data.append({
+            "id": number,
+            "type": kind,
+            "description": text,
+            "category": category,
+            "amount": amount,
+            "date": str(day)
+        })
+
+        number = number + 1
+
+    return data
+
+
+# Function to load transactions from the file
+def load_data():
+
+    if os.path.exists(FILE):
+
+        try:
+            with open(FILE, encoding="utf-8") as f:
+                return json.load(f)
+
+        except ValueError:
+            print("Saved file is damaged. Loading sample data instead.")
+
+    return make_samples()
+
+
+# Function to save transactions to the file
+def save_data():
+
+    with open(FILE, "w", encoding="utf-8") as f:
+        json.dump(transactions, f, indent=2)
+
+
+# Function to sort transactions (newest first)
+def sort_key(item):
+    return (item["date"], item["id"])
+
+
+# Function to calculate total revenue and total expenses
+def calculate_totals():
+
+    revenue = 0
+    expenses = 0
+
+    for item in transactions:
+
+        if item["type"] == "Sale":
+            revenue = revenue + item["amount"]
+
+        else:
+            expenses = expenses + item["amount"]
+
+    return revenue, expenses
+
+
+# Function to show the business summary
+def show_summary():
+
+    revenue, expenses = calculate_totals()
+    profit = revenue - expenses
+
+    # Profit margin cannot be calculated when there is no revenue
+    if revenue > 0:
+        margin = profit / revenue * 100
+
+    else:
+        margin = 0
+
+    # Decide the business status
+    if profit > 0:
+        status = "Profitable"
+
+    elif profit == 0:
+        status = "Break-even"
+
+    else:
+        status = "Loss"
+
+    print(f"\n========== SUMMARY OF {business.upper()} ==========")
+    print(f"Total Revenue  : {taka(revenue)}")
+    print(f"Total Expenses : {taka(expenses)}")
+    print(f"Net Profit     : {taka(profit)}")
+    print(f"Profit Margin  : {margin:.1f}%")
+    print(f"Status         : {status}")
+    print(f"Transactions   : {len(transactions)}")
+
+
+# Function to show the latest 10 transactions
+def show_transactions():
+
+    print("\n========== RECENT TRANSACTIONS ==========")
+
+    if len(transactions) == 0:
+        print("No transactions yet.")
+        return
+
+    print(f"{'ID':<5}{'Date':<12}{'Type':<9}{'Category':<13}{'Description':<24}{'Amount':>14}")
+
+    latest = sorted(transactions, key=sort_key, reverse=True)
+
+    for item in latest[:10]:
+        print(f"{item['id']:<5}{item['date']:<12}{item['type']:<9}{item['category']:<13}"
+              f"{item['description']:<24}{taka(item['amount']):>14}")
+
+
+# Function to add a sale or an expense
+def add_transaction(kind):
+
+    print(f"\n========== ADD {kind.upper()} ==========")
+
+    description = input("Description: ").strip()
+
+    if description == "":
+        print("Description cannot be empty.")
+        return
+
+    # Show the categories for this type
+    options = categories[kind]
+
+    for number, name in enumerate(options, 1):
+        print(f"{number}. {name}")
+
+    pick = input("Select a category number: ").strip()
+
+    if not pick.isdigit() or int(pick) < 1 or int(pick) > len(options):
+        print("Invalid category!")
+        return
+
+    category = options[int(pick) - 1]
+
+    amount = to_number(input("Amount in taka: "))
+
+    if amount is None or not 0 < amount < 1e9:
+        print("Invalid amount! Enter a number above zero.")
+        return
+
+    day = input(f"Date as YYYY-MM-DD (Enter = {date.today()}): ").strip()
+
+    if day == "":
+        day = str(date.today())
+
+    # Check that the date is valid
+    try:
+        date.fromisoformat(day)
+
+    except ValueError:
+        print("Invalid date!")
+        return
+
+    # Give the new transaction the next ID number
+    new_id = 1
+
+    for item in transactions:
+        if item["id"] >= new_id:
+            new_id = item["id"] + 1
+
+    transactions.append({
+        "id": new_id,
+        "type": kind,
+        "description": description,
+        "category": category,
+        "amount": amount,
+        "date": day
+    })
+
+    save_data()
+
+    print(f"{kind} of {taka(amount)} added successfully!")
+
+
+# Function to delete a transaction
+def delete_transaction():
+
+    show_transactions()
+
+    text = input("\nEnter the ID to delete (Enter = cancel): ").strip()
+
+    if not text.isdigit():
+        print("Nothing deleted.")
+        return
+
+    for item in transactions:
+
+        if item["id"] == int(text):
+            transactions.remove(item)
+            save_data()
+            print(f"Deleted: {item['description']}")
+            return
+
+    print("No transaction found with that ID.")
+
+
+# Function to draw a simple bar (1 # = ৳10,000, maximum 30)
+def bar(value):
+    return "#" * min(int(value / 10000), 30)
+
+
+# Function to show monthly revenue and expenses
+def show_monthly():
+
+    months = {}
+
+    for item in transactions:
+        month = item["date"][:7]
+
+        if month not in months:
+            months[month] = {"Sale": 0, "Expense": 0}
+
+        months[month][item["type"]] += item["amount"]
+
+    print("\n========== MONTHLY REVENUE VS EXPENSES ==========")
+
+    if len(months) == 0:
+        print("No data yet.")
+        return
+
+    for month in sorted(months):
+        sales = months[month]["Sale"]
+        spent = months[month]["Expense"]
+
+        print(f"\n{month}")
+        print(f"  Revenue  {bar(sales):<30} {taka(sales)}")
+        print(f"  Expenses {bar(spent):<30} {taka(spent)}")
+
+
+# Step 3: Store the menu in a dictionary
+
+menu = {
+    "1": "View Business Summary",
+    "2": "Add Sale",
+    "3": "Add Expense",
+    "4": "View Recent Transactions",
+    "5": "Delete Transaction",
+    "6": "Monthly Revenue vs Expenses",
+    "7": "Exit"
+}
+
+
+# Step 4: Main program using a while loop
+
+business = input("Enter your business name (Enter = UrbanThread BD): ").strip() or business
+
+# Create the list that stores all transactions
+transactions = load_data()
+save_data()
+
+print(f"\nWelcome to BizMetrics One, {business}!")
+
+choice = ""
+
+while choice != "7":
+
+    print("\n========== BIZMETRICS ONE ==========")
+
+    # Display the menu
+    for key, value in menu.items():
+        print(f"{key}. {value}")
+
+    choice = input("\nSelect an option (1-7): ").strip()
+
+    if choice == "1":
+        show_summary()
+
+    elif choice == "2":
+        add_transaction("Sale")
+
+    elif choice == "3":
+        add_transaction("Expense")
+
+    elif choice == "4":
+        show_transactions()
+
+    elif choice == "5":
+        delete_transaction()
+
+    elif choice == "6":
+        show_monthly()
+
+    elif choice == "7":
+        print("Thank you for using BizMetrics One!")
+
+    else:
+        print("Invalid option! Please select again.")
 </script>
 
-{% if source %}
+<!-- BRIDGE: connects the page to input() and print(). It does no business calculations. -->
+<script type="text/python" id="bridge">
+import json
+import os
+from browser import window
+
+
+class NeedInput(BaseException):
+    pass
+
+
+# Run the backend from the start, answering each input() with the next value.
+# It pauses when the backend asks for a value that has not been supplied yet.
+def run_backend(source, inputs_json):
+    inputs = json.loads(inputs_json)
+    output = []
+    files = {}
+
+    # A browser cannot write real files, so open() works on an in-memory dictionary
+    class VirtualFile:
+        def __init__(self, name):
+            self.name = name
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def write(self, text):
+            files[self.name] = files[self.name] + text
+
+        def read(self):
+            return files[self.name]
+
+    def web_open(name, mode="r", encoding=None):
+        if "w" in mode:
+            files[name] = ""
+        return VirtualFile(name)
+
+    def web_input(prompt=""):
+        output.append(str(prompt) + "\n")
+        if not inputs:
+            raise NeedInput()
+        return inputs.pop(0)
+
+    def web_print(*values):
+        output.append(" ".join(str(v) for v in values) + "\n")
+
+    os.path.exists = lambda path: path in files
+
+    env = {"__name__": "__main__", "input": web_input, "print": web_print, "open": web_open}
+
+    try:
+        exec(source, env)
+    except NeedInput:
+        pass
+
+    return json.dumps({"output": "".join(output), "categories": env.get("categories", {})})
+
+
+window.pyRun = run_backend
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/brython@3.12.5/brython.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/brython@3.12.5/brython_stdlib.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
 <script>
-/* Code viewer: reads the escaped source from the page, adds colours and line numbers.
-   It only uses textContent, so the code is never run and never treated as HTML. */
+/* DASHBOARD: sends form values to the Python program and shows what it prints.
+   Python keeps no memory between runs, so the page replays every saved answer
+   (the "inputs" list) through app.py each time and reads the result. */
 (function () {
-  const codeEl = document.getElementById('src');
-  const wrap = document.getElementById('codewrap');
-  const viewer = document.getElementById('viewer');
-  if (!codeEl || !wrap) return;
-  const source = codeEl.textContent;
+  const $ = id => document.getElementById(id);
+  const source = $("backend").textContent;
+  const KEY = "bizmetrics_inputs_v1";
+  let inputs = [""];            // inputs[0] answers the business-name question; the rest are menu answers
+  let base = "", ready = false, categories = {}, chart = null, queue = Promise.resolve(), msgTimer;
+
+  // ---------- helpers ----------
+  const money = s => { const n = Number(s.replace(/[^0-9.]/g, "")); return s.startsWith("-") ? -n : n; };
+  const pick = (text, re) => { const m = text.match(re); return m ? m[1].trim() : ""; };
+  function loadSaved() {
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY));
+      if (Array.isArray(v) && v.length && v.every(x => typeof x === "string")) return v;
+    } catch (e) {}
+    return [""];
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(inputs)); } catch (e) {} }
+  async function run(list) { return JSON.parse(String(await window.pyRun(source, JSON.stringify(list)))); }
+  function message(kind, text) {
+    const box = $("alert");
+    box.className = "alert " + kind; box.textContent = text; box.hidden = false;
+    clearTimeout(msgTimer);
+    if (kind === "success") msgTimer = setTimeout(() => { box.hidden = true; }, 4000);
+  }
+  function setBusy(on) {
+    document.querySelectorAll("#submitBtn, #resetBtn, .del, #bizName").forEach(b => { b.disabled = on || !ready; });
+  }
+  function enqueue(task) {
+    queue = queue.then(async () => {
+      if (!ready) return;
+      setBusy(true);
+      try { await task(); }
+      catch (e) { console.error(e); message("error", "Python could not run this. Reload the page."); }
+      setBusy(false);
+    });
+    return queue;
+  }
+
+  // ---------- read what Python printed ----------
+  function parseTable(view) {
+    const rows = [];
+    view.split("\n").forEach(line => {
+      const m = line.match(/^(\d+)\s+(\d{4}-\d{2}-\d{2})\s+(Sale|Expense)\s+(\S+)\s+(.*?)\s+(-?৳[\d,]+\.\d{2})$/);
+      if (m) rows.push({id: m[1], date: m[2], type: m[3], category: m[4], description: m[5], amount: m[6]});
+    });
+    return rows;
+  }
+  function parseMonthly(view) {
+    const months = []; let cur = null;
+    view.split("\n").forEach(line => {
+      let m;
+      if ((m = line.match(/^(\d{4}-\d{2})$/))) { cur = {month: m[1], sales: 0, spent: 0}; months.push(cur); }
+      else if (cur && (m = line.match(/^\s+Revenue\s+#*\s*(-?৳[\d,]+\.\d{2})$/))) cur.sales = money(m[1]);
+      else if (cur && (m = line.match(/^\s+Expenses\s+#*\s*(-?৳[\d,]+\.\d{2})$/))) cur.spent = money(m[1]);
+    });
+    return months;
+  }
+
+  // ---------- draw the page ----------
+  function drawChart(months) {
+    const last = months.slice(-6);
+    $("chartEmpty").hidden = last.length > 0;
+    $("chartBox").hidden = last.length === 0;
+    if (!last.length) return;
+    if (!window.Chart) { $("chartEmpty").textContent = "The chart library could not load. Check your internet connection."; $("chartEmpty").hidden = false; $("chartBox").hidden = true; return; }
+    const labels = last.map(m => { const [y, mo] = m.month.split("-"); return new Date(+y, +mo - 1, 1).toLocaleDateString("en", {month: "short", year: "numeric"}); });
+    const sales = last.map(m => m.sales), spent = last.map(m => m.spent);
+    if (chart) { chart.data.labels = labels; chart.data.datasets[0].data = sales; chart.data.datasets[1].data = spent; chart.update(); return; }
+    chart = new Chart($("chart"), {
+      type: "bar",
+      data: {labels, datasets: [
+        {label: "Revenue", data: sales, backgroundColor: "#2563EB", borderRadius: 6},
+        {label: "Expenses", data: spent, backgroundColor: "#DC2626", borderRadius: 6}]},
+      options: {responsive: true, maintainAspectRatio: false,
+        plugins: {legend: {position: "top", align: "end"}},
+        scales: {y: {beginAtZero: true, ticks: {callback: v => "৳" + Number(v).toLocaleString("en")}}}}
+    });
+  }
+  function render(view) {
+    const profit = pick(view, /^Net Profit\s*:\s*(.*)$/m), margin = pick(view, /^Profit Margin\s*:\s*(.*)$/m);
+    $("kRevenue").textContent = pick(view, /^Total Revenue\s*:\s*(.*)$/m);
+    $("kExpenses").textContent = pick(view, /^Total Expenses\s*:\s*(.*)$/m);
+    $("kProfit").textContent = profit;
+    $("kStatus").textContent = pick(view, /^Status\s*:\s*(.*)$/m);
+    $("kMargin").textContent = margin;
+    const p = money(profit), g = money(margin);
+    $("kProfit").className = "value " + (p > 0 ? "pos" : p < 0 ? "neg" : "");
+    $("kMargin").className = "value " + (g > 0 ? "pos" : g < 0 ? "neg" : "");
+    $("profitIcon").className = "icon " + (p > 0 ? "green" : p < 0 ? "red" : "grey");
+
+    const rows = parseTable(view), total = pick(view, /^Transactions\s*:\s*(\d+)/m);
+    $("countNote").textContent = "(latest " + rows.length + " of " + total + ")";
+    $("rowsEmpty").hidden = rows.length > 0;
+    $("rowsWrap").hidden = rows.length === 0;
+    $("rows").replaceChildren(...rows.map(t => {
+      const tr = document.createElement("tr");
+      const cell = (text, cls) => { const td = document.createElement("td"); td.textContent = text; if (cls) td.className = cls; tr.appendChild(td); return td; };
+      cell(t.description); cell(t.category);
+      const pill = document.createElement("span"); pill.className = "pill " + t.type; pill.textContent = t.type;
+      cell("").appendChild(pill);
+      cell(t.date);
+      cell((t.type === "Sale" ? "+" : "-") + t.amount, "r " + (t.type === "Sale" ? "pos" : "neg"));
+      const del = document.createElement("button"); del.type = "button"; del.className = "btn del"; del.textContent = "Delete"; del.dataset.id = t.id;
+      del.setAttribute("aria-label", "Delete " + t.description);
+      cell("").appendChild(del);
+      return tr;
+    }));
+    drawChart(parseMonthly(view));
+  }
+
+  // ---------- talk to Python ----------
+  async function refresh() {
+    // Menu choices 1, 4 and 6 print the summary, the recent transactions and the monthly report
+    const res = await run(inputs.concat(["1", "4", "6"]));
+    render(res.output.slice(base.length));
+  }
+  function fillCategories() {
+    const kind = document.querySelector("input[name=type]:checked").value;
+    $("category").replaceChildren(...(categories[kind] || []).map(name => { const o = document.createElement("option"); o.textContent = name; return o; }));
+    $("submitBtn").textContent = "Add " + kind;
+  }
+  async function restart() {
+    const res = await run(inputs);
+    base = res.output; categories = res.categories;
+    if (document.activeElement !== $("bizName")) $("bizName").value = pick(base, /^Welcome to BizMetrics One, (.*)!$/m);
+    fillCategories();
+    await refresh();
+  }
+  // Try new answers. They are kept only if Python accepted them.
+  async function attempt(extra, successRe) {
+    const candidate = inputs.concat(extra);
+    const res = await run(candidate), added = res.output.slice(base.length);
+    if (!successRe.test(added)) {
+      message("error", pick(added, /^(Invalid.*|Description cannot be empty\.|No transaction found.*|Nothing deleted\.)$/m) || "That did not work. Please check the values.");
+      return null;
+    }
+    inputs = candidate; base = res.output; save();
+    await refresh();
+    return added;
+  }
+
+  // ---------- page events ----------
+  document.querySelectorAll("input[name=type]").forEach(r => r.addEventListener("change", fillCategories));
+  $("txForm").addEventListener("submit", e => {
+    e.preventDefault();
+    enqueue(async () => {
+      const kind = document.querySelector("input[name=type]:checked").value;
+      const added = await attempt([kind === "Sale" ? "2" : "3", $("description").value, String($("category").selectedIndex + 1), $("amount").value, $("date").value], /added successfully!/);
+      if (added) {
+        message("success", pick(added, /^(.* added successfully!)$/m));
+        $("description").value = ""; $("amount").value = ""; $("description").focus();
+      }
+    });
+  });
+  $("rows").addEventListener("click", e => {
+    const b = e.target.closest(".del");
+    if (!b || !confirm("Delete this transaction?")) return;
+    enqueue(async () => {
+      const added = await attempt(["5", b.dataset.id], /^Deleted: /m);
+      if (added) message("success", pick(added, /^(Deleted: .*)$/m));
+    });
+  });
+  $("resetBtn").addEventListener("click", () => {
+    if (!confirm("Remove your changes and restore the sample transactions?")) return;
+    enqueue(async () => { inputs = [inputs[0]]; save(); await restart(); message("success", "Sample data restored."); });
+  });
+  $("bizName").addEventListener("change", () => {
+    enqueue(async () => { inputs[0] = $("bizName").value.trim(); save(); await restart(); });
+  });
+  $("today").textContent = new Date().toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "long", year: "numeric"});
+  (function setToday() { const d = new Date(), p = n => String(n).padStart(2, "0"); $("date").value = d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); })();
+
+  // ---------- wait for Brython, then start ----------
+  let tries = 0, started = false;
+  const timer = setInterval(async () => {
+    tries++;
+    if (window.pyRun) {
+      clearInterval(timer);
+      try {
+        inputs = loadSaved(); ready = true;
+        await restart();
+        setBusy(false);
+        $("status").textContent = "Running your Python code in the browser.";
+      } catch (e) {
+        console.error(e); ready = false;
+        $("status").textContent = "Python started but the code could not run. Reload the page.";
+      }
+    } else if (tries === 30 && window.brython && !started) { started = true; try { window.brython(); } catch (e) { console.error(e); } }
+    else if (tries > 300) { clearInterval(timer); $("status").textContent = "Python did not load. Check your internet connection and reload the page."; }
+  }, 100);
+})();
+</script>
+
+<script>
+/* CODE VIEWER: colours the Python source and adds line numbers.
+   Only textContent is used, so the code is never run or treated as HTML here. */
+(function () {
+  const source = document.getElementById("backend").textContent;
+  const wrap = document.getElementById("codewrap"), viewer = document.getElementById("viewer");
 
   const KEYWORDS = new Set('and as assert break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield'.split(' '));
   const BUILTINS = new Set('print input len float int str range open dict list tuple set bool sum min max abs round enumerate zip sorted'.split(' '));
   const CONSTANTS = new Set(['True', 'False', 'None']);
   // 1 comment, 2 string, 3 decorator, 4 number, 5 name
-  const TOKEN = /(#[^\n]*)|([rRbBfFuU]{0,2}(?:"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'))|(@[A-Za-z_][\w.]*)|(\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?\b)|([A-Za-z_]\w*)/g;
+  const TOKEN = /(#[^\n]*)|([rRbBfFuU]{0,2}(?:"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'))|(@[A-Za-z_][\w.]*)|(\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?\b)|([A-Za-z_]\w*)/g;
 
   const tokens = [];
   const add = (cls, text) => { if (text) tokens.push([cls, text]); };
-
   function addString(s) {
     const prefix = s.match(/^[A-Za-z]*/)[0];
-    if (/f/i.test(prefix)) {                       // f-string: colour the {values} differently
-      s.split(/(\{[^{}]*\})/).forEach(part => add(/^\{[^{}]*\}$/.test(part) ? 'ip' : 'st', part));
-    } else add('st', s);
+    if (/f/i.test(prefix)) s.split(/(\{[^{}]*\})/).forEach(part => add(/^\{[^{}]*\}$/.test(part) ? 'ip' : 'st', part));
+    else add('st', s);
   }
-
   let last = 0, m;
   while ((m = TOKEN.exec(source)) !== null) {
     add('', source.slice(last, m.index));
@@ -326,18 +922,13 @@ a:focus-visible,button:focus-visible,summary:focus-visible,.codewrap:focus-visib
   }
   add('', source.slice(last));
 
-  // Build one <div class="line"> per source line (line numbers come from CSS counters)
   const codeBox = document.createElement('div');
   codeBox.className = 'code';
   const lines = [];
   function newLine() {
-    const row = document.createElement('div');
-    row.className = 'line';
-    const content = document.createElement('span');
-    content.className = 'c';
-    row.appendChild(content);
-    codeBox.appendChild(row);
-    lines.push(row);
+    const row = document.createElement('div'); row.className = 'line';
+    const content = document.createElement('span'); content.className = 'c';
+    row.appendChild(content); codeBox.appendChild(row); lines.push(row);
     return content;
   }
   let current = newLine();
@@ -345,37 +936,32 @@ a:focus-visible,button:focus-visible,summary:focus-visible,.codewrap:focus-visib
     text.split('\n').forEach((piece, i) => {
       if (i > 0) current = newLine();
       if (!piece) return;
-      if (cls) {
-        const span = document.createElement('span');
-        span.className = cls;
-        span.textContent = piece;
-        current.appendChild(span);
-      } else current.appendChild(document.createTextNode(piece));
+      if (cls) { const span = document.createElement('span'); span.className = cls; span.textContent = piece; current.appendChild(span); }
+      else current.appendChild(document.createTextNode(piece));
     });
   });
   if (source.endsWith('\n')) { lines.pop().remove(); }
   wrap.replaceChildren(codeBox);
+  document.getElementById('lineCount').textContent = lines.length;
 
-  // Copy button
   const copyBtn = document.getElementById('copyBtn'), copyLbl = document.getElementById('copyLbl');
   function flash(ok) {
     copyLbl.textContent = ok ? 'Copied' : 'Copy failed';
     copyBtn.classList.toggle('done', ok); copyBtn.classList.toggle('fail', !ok);
     setTimeout(() => { copyLbl.textContent = 'Copy code'; copyBtn.classList.remove('done', 'fail'); }, 2000);
   }
+  copyBtn.setAttribute('aria-live', 'polite');
   copyBtn.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(source); flash(true); }
     catch (e) {
-      const box = document.createElement('textarea');            // fallback for older browsers
+      const box = document.createElement('textarea');
       box.value = source; box.style.cssText = 'position:fixed;opacity:0';
       document.body.appendChild(box); box.select();
       let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {}
       box.remove(); flash(ok);
     }
   });
-  copyBtn.setAttribute('aria-live', 'polite');
 
-  // "Show in code" buttons: open the viewer and highlight the matching lines
   let timer;
   document.querySelectorAll('.show').forEach(btn => btn.addEventListener('click', () => {
     const at = lines.findIndex(row => row.textContent.includes(btn.dataset.find));
@@ -393,6 +979,5 @@ a:focus-visible,button:focus-visible,summary:focus-visible,.codewrap:focus-visib
   }));
 })();
 </script>
-{% endif %}
 </body>
 </html>
